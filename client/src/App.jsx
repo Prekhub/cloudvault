@@ -1,15 +1,20 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+
 import Register from "./pages/Register";
 import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
 
 function App() {
   return (
-    <div>
-      <Register />
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" />} />
 
-      <hr />
+      <Route path="/register" element={<Register />} />
 
-      <Login />
-    </div>
+      <Route path="/login" element={<Login />} />
+
+      <Route path="/dashboard" element={<Dashboard />} />
+    </Routes>
   );
 }
 

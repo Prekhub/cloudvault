@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
 function Login() {
+    
 
     const [user, setUser] = useState({
         email: "",
         password: ""
     });
-
+    const navigate = useNavigate();
 
     const handleChange = (e) => {
         setUser({
@@ -33,6 +35,8 @@ function Login() {
             );
 
             alert("Login successful!");
+
+            navigate("/dashboard");
 
         } catch (error) {
 

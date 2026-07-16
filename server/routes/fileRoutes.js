@@ -4,7 +4,14 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const multer = require("multer");
 
-const { uploadFile } = require("../controllers/fileController");
+const {
+    uploadFile,
+    getFiles,
+    downloadFile,
+    deleteFile
+} = require("../controllers/fileController");
+
+
 
 
 const storage = multer.diskStorage({
@@ -33,5 +40,22 @@ router.post(
     uploadFile
 );
 
+router.get(
+    "/files",
+    authMiddleware,
+    getFiles
+);
+
+router.get(
+    "/download/:id",
+    authMiddleware,
+    downloadFile
+);
+
+router.delete(
+    "/delete/:id",
+    authMiddleware,
+    deleteFile
+);
 
 module.exports = router;
