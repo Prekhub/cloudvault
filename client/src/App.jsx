@@ -1,21 +1,41 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { ToastContainer } from "react-toastify";
+
+import Home from "./pages/Home";
 
 function App() {
   return (
+  <>
     <Routes>
-      <Route path="/" element={<Navigate to="/login" />} />
-
+      <Route path="/" element={<Home />} />
       <Route path="/register" element={<Register />} />
-
       <Route path="/login" element={<Login />} />
-
-      <Route path="/dashboard" element={<Dashboard />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
     </Routes>
-  );
+
+    <ToastContainer
+      position="top-right"
+      autoClose={2500}
+      hideProgressBar={false}
+      newestOnTop
+      closeOnClick
+      pauseOnHover
+      theme="dark"
+    />
+  </>
+);
 }
 
 export default App;

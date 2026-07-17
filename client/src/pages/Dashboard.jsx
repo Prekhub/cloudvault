@@ -1,206 +1,258 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 
+import Navbar from "../components/Navbar";
+import UserCard from "../components/UserCard";
+import StorageCard from "../components/StorageCard";
+import SearchBar from "../components/SearchBar";
+import UploadCard from "../components/UploadCard";
+import FileCard from "../components/FileCard";
+import { toast } from "react-toastify";
+
 function Dashboard() {
-    const [files, setFiles] = useState([]);
-    const [selectedFile, setSelectedFile] = useState(null);
+  const [files, setFiles] = useState([]);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [search, setSearch] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [user] = useState(() => {
+  const storedUser = localStorage.getItem("user");
+  return storedUser ? JSON.parse(storedUser) : null;
+});
 
-    useEffect(() => {
-        const fetchFiles = async () => {
-            try {
-                const token = localStorage.getItem("token");
+const [storageUsed] = useState(0);
 
-                const response = await axios.get(
-                    "http://localhost:5000/files",
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    }
-                );
+  const token = localStorage.getItem("token");
 
-                setFiles(response.data);
-            } catch (error) {
-                console.error(error);
-            }
-        };
+  
 
-        fetchFiles();
-    }, []);
-
-    const handleUpload = async () => {
-
-        if (!selectedFile) {
-            alert("Please choose a file.");
-            return;
+  // Fetch Files
+  const fetchFiles = async () => {
+    try {
+      const response = await axios.get(
+        "http://localhost:5000/files",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
+      );
 
-        const formData = new FormData();
-        formData.append("file", selectedFile);
+      setFiles(response.data);
+      
+    } catch (error) {
+      console.error("Error fetching files:", error);
+    }
+  };
 
-        const token = localStorage.getItem("token");
+  
 
-        try {
+  useEffect(() => {
 
-            await axios.post(
-                "http://localhost:5000/upload",
-                formData,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
-
-            alert("File uploaded successfully!");
-
-            window.location.reload();
-
-        } catch (error) {
-
-            alert(error.response?.data?.message || "Upload failed");
-
-        }
-
-    };
-
-    const handleDownload = async (id, filename) => {
-
-    const token = localStorage.getItem("token");
+  const loadFiles = async () => {
 
     try {
 
-        const response = await axios.get(
-            `http://localhost:5000/download/${id}`,
-            {
-                responseType: "blob",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            }
-        );
+      const token = localStorage.getItem("token");
 
+      const response = await axios.get(
+        "http://localhost:5000/files",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      console.log("FILES FROM SERVER:", response.data);
+
+      setFiles(response.data);
+
+    } catch (error) {
+
+      console.error(
+        "FILE FETCH ERROR:",
+        error.response?.data || error.message
+      );
+
+    }
+
+  };
+
+
+  loadFiles();
+
+}, []);
+  
+
+  // Logout
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/login";
+  };
+
+  // Upload File
+  const handleUpload = async () => {
+
+  if (!selectedFile) {
+    toast.warning("Please choose a file.");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", selectedFile);
+
+  try {
+
+    setUploading(true);
+
+    await axios.post(
+      "http://localhost:5000/upload",
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    setSelectedFile(null);
+
+    fetchFiles();
+
+    toast.success("File uploaded successfully!");
+
+  } catch (error) {
+
+    toast.error(
+      error.response?.data?.message || "Upload failed"
+    );
+
+  } finally {
+
+    setUploading(false);
+
+  }
+
+};
+
+  // Download File
+  const handleDownload = (id, filename) => {
+    axios({
+      url: `http://localhost:5000/download/${id}`,
+      method: "GET",
+      responseType: "blob",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((response) => {
         const url = window.URL.createObjectURL(
-            new Blob([response.data])
+          new Blob([response.data])
         );
 
         const link = document.createElement("a");
-
         link.href = url;
         link.setAttribute("download", filename);
 
         document.body.appendChild(link);
-
         link.click();
-
         link.remove();
+      })
+      .catch((error) => {
+        console.error(error);
+        toast.error("Download failed");
+      });
+  };
 
-        window.URL.revokeObjectURL(url);
-
-    } catch (error) {
-
-        alert(error.response?.data?.message || "Download failed");
-
-    }
-
-};
-
-    const handleDelete = async (id) => {
-
-        const token = localStorage.getItem("token");
-
-        try {
-
-            await axios.delete(
-                `http://localhost:5000/delete/${id}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
-
-            alert("File deleted successfully!");
-
-            setFiles(files.filter(file => file.id !== id));
-
-        } catch (error) {
-
-            alert(error.response?.data?.message || "Delete failed");
-
+  // Delete File
+  const handleDelete = async (id) => {
+    try {
+      await axios.delete(
+        `http://localhost:5000/delete/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
+      );
 
-    };
+      fetchFiles();
 
-    const handleLogout = () => {
+      toast.success("File deleted successfully!");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Delete failed");
+    }
+  };
 
-    localStorage.removeItem("token");
+  // Search
+  const filteredFiles = files.filter((file) =>
+    file.filename.toLowerCase().includes(search.toLowerCase())
+  );
 
-    alert("Logged out successfully!");
+  console.log("FILTERED FILES:", filteredFiles);
 
-    window.location.href = "/login";
+  return (
+    <div className="min-h-screen bg-slate-900">
+      <Navbar
+  userName={user?.name || "User"}
+  onLogout={handleLogout}
+/>
 
-};
+      <div className="max-w-7xl mx-auto p-8">
 
-    return (
-        <div style={{ padding: "30px" }}>
-            <div
-    style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center"
-    }}
->
-    <h1>CloudVault Dashboard</h1>
+        <div className="grid md:grid-cols-2 gap-6">
+          <UserCard
+  name={user?.name || "User"}
+  email={user?.email || ""}
+  filesCount={files.length}
+  storageUsed={storageUsed}
+/>
 
-    <button onClick={handleLogout}>
-        Logout
-    </button>
-</div>
-
-            <input
-                type="file"
-                onChange={(e) => setSelectedFile(e.target.files[0])}
-            />
-
-            <br />
-            <br />
-
-            <button onClick={handleUpload}>
-                Upload File
-            </button>
-
-            <hr />
-
-            <h2>Your Files</h2>
-
-            {files.length === 0 ? (
-                <p>No files uploaded.</p>
-            ) : (
-                <ul>
-                    {files.map((file) => (
-                        <li key={file.id} style={{ marginBottom: "15px" }}>
-                            📄 {file.filename}
-
-                            <button
-                                onClick={() => handleDownload(file.id, file.filename)}
-                                style={{ marginLeft: "15px" }}
-                            >
-                                Download
-                            </button>
-
-                            <button
-                                onClick={() => handleDelete(file.id)}
-                                style={{ marginLeft: "10px" }}
-                            >
-                                Delete
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-            )}
+          <StorageCard
+  used={Number(storageUsed)}
+  total={100}
+/>
         </div>
-    );
+
+        <SearchBar
+          search={search}
+          setSearch={setSearch} 
+        />
+
+        <UploadCard
+  selectedFile={selectedFile}
+  setSelectedFile={setSelectedFile}
+  handleUpload={handleUpload}
+  uploading={uploading}
+/>
+
+        <div className="mt-10">
+          <h2 className="text-2xl font-bold text-white mb-6">
+            📁 Your Files
+          </h2>
+
+          {filteredFiles.length === 0 ? (
+            <div className="bg-slate-800 rounded-xl p-8 text-center text-slate-400">
+              No files found.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredFiles.map((file) => (
+                <FileCard
+                  key={file.id}
+                  file={file}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
 }
 
 export default Dashboard;

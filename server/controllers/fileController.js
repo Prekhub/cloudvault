@@ -12,11 +12,15 @@ const uploadFile = (req, res) => {
     const user_id = req.user.id;
     const filename = req.file.originalname;
     const filepath = req.file.path;
+    const size = req.file.size;
 
     const query =
-        "INSERT INTO files (user_id, filename, filepath) VALUES (?, ?, ?)";
+        "INSERT INTO files (user_id, filename, filepath, size) VALUES (?, ?, ?, ?)";
 
-    db.query(query, [user_id, filename, filepath], (err, result) => {
+    db.query(
+        query,
+        [user_id, filename, filepath, size],
+        (err, result) => {
 
         if (err) {
             return res.status(500).json({
