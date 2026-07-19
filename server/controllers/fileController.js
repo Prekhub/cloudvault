@@ -1,5 +1,6 @@
 const db = require("../config/db");
 const fs = require("fs");
+console.log("Server restarted!");
 
 const uploadFile = (req, res) => {
 
@@ -112,30 +113,33 @@ const deleteFile = (req, res) => {
             });
         }
 
+        // Save the file information before deleting the database record
+        const file = results[0];
+
         const deleteQuery =
             "DELETE FROM files WHERE id = ?";
 
         db.query(deleteQuery, [fileId], (err) => {
 
-    if (err) {
-        return res.status(500).json({
-            message: "Delete failed"
+            if (err) {
+                return res.status(500).json({
+                    message: "Delete failed"
+                });
+            }
+
+            fs.unlink(file.filepath, (unlinkErr) => {
+
+                if (unlinkErr) {
+                    console.log("Could not delete physical file:", unlinkErr.message);
+                }
+
+                res.json({
+                    message: "File deleted successfully!"
+                });
+
+            });
+
         });
-    }
-
-    fs.unlink(file.filepath, (unlinkErr) => {
-
-        if (unlinkErr) {
-            console.log("Could not delete physical file:", unlinkErr.message);
-        }
-
-        res.json({
-            message: "File deleted successfully!"
-        });
-
-    });
-
-});
 
     });
 

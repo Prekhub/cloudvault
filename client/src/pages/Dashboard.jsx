@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from "react-toastify";
 
 import Navbar from "../components/Navbar";
 import UserCard from "../components/UserCard";
@@ -7,25 +8,24 @@ import StorageCard from "../components/StorageCard";
 import SearchBar from "../components/SearchBar";
 import UploadCard from "../components/UploadCard";
 import FileCard from "../components/FileCard";
-import { toast } from "react-toastify";
 
 function Dashboard() {
   const [files, setFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [user] = useState(() => {
-  const storedUser = localStorage.getItem("user");
-  return storedUser ? JSON.parse(storedUser) : null;
-});
 
-const [storageUsed] = useState(0);
-
+  const user = JSON.parse(localStorage.getItem("user"));
   const token = localStorage.getItem("token");
 
-  
+  // Storage Used
+  const storageUsed =
+    files.reduce((total, file) => total + (file.size || 0), 0) /
+    (1024 * 1024);
 
+  // ===========================
   // Fetch Files
+  // ===========================
   const fetchFiles = async () => {
     try {
       const response = await axios.get(
@@ -38,24 +38,38 @@ const [storageUsed] = useState(0);
       );
 
       setFiles(response.data);
-      
     } catch (error) {
-      console.error("Error fetching files:", error);
+      console.error(error);
+      toast.error("Couldn't fetch files");
     }
   };
 
-  
-
   useEffect(() => {
+    async function loadFiles() {
+      await fetchFiles();
+    }
 
-  const loadFiles = async () => {
+    loadFiles();
+  }, []);
+
+  // ===========================
+  // Upload
+  // ===========================
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      toast.warning("Please choose a file");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", selectedFile);
 
     try {
+      setUploading(true);
 
-      const token = localStorage.getItem("token");
-
-      const response = await axios.get(
-        "http://localhost:5000/files",
+      await axios.post(
+        "http://localhost:5000/upload",
+        formData,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -63,109 +77,53 @@ const [storageUsed] = useState(0);
         }
       );
 
-      console.log("FILES FROM SERVER:", response.data);
+      toast.success("File uploaded successfully!");
 
-      setFiles(response.data);
+      setSelectedFile(null);
 
+      fetchFiles();
     } catch (error) {
-
-      console.error(
-        "FILE FETCH ERROR:",
-        error.response?.data || error.message
+      toast.error(
+        error.response?.data?.message || "Upload failed"
       );
-
+    } finally {
+      setUploading(false);
     }
-
   };
 
-
-  loadFiles();
-
-}, []);
-  
-
-  // Logout
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    window.location.href = "/login";
-  };
-
-  // Upload File
-  const handleUpload = async () => {
-
-  if (!selectedFile) {
-    toast.warning("Please choose a file.");
-    return;
-  }
-
-  const formData = new FormData();
-  formData.append("file", selectedFile);
-
-  try {
-
-    setUploading(true);
-
-    await axios.post(
-      "http://localhost:5000/upload",
-      formData,
-      {
+  // ===========================
+  // Download
+  // ===========================
+  const handleDownload = async (id, filename) => {
+    try {
+      const response = await axios({
+        url: `http://localhost:5000/download/${id}`,
+        method: "GET",
+        responseType: "blob",
         headers: {
           Authorization: `Bearer ${token}`,
         },
-      }
-    );
-
-    setSelectedFile(null);
-
-    fetchFiles();
-
-    toast.success("File uploaded successfully!");
-
-  } catch (error) {
-
-    toast.error(
-      error.response?.data?.message || "Upload failed"
-    );
-
-  } finally {
-
-    setUploading(false);
-
-  }
-
-};
-
-  // Download File
-  const handleDownload = (id, filename) => {
-    axios({
-      url: `http://localhost:5000/download/${id}`,
-      method: "GET",
-      responseType: "blob",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((response) => {
-        const url = window.URL.createObjectURL(
-          new Blob([response.data])
-        );
-
-        const link = document.createElement("a");
-        link.href = url;
-        link.setAttribute("download", filename);
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      })
-      .catch((error) => {
-        console.error(error);
-        toast.error("Download failed");
       });
+
+      const url = window.URL.createObjectURL(
+        new Blob([response.data])
+      );
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      toast.error("Download failed");
+    }
   };
 
-  // Delete File
+  // ===========================
+  // Delete
+  // ===========================
   const handleDelete = async (id) => {
     try {
       await axios.delete(
@@ -177,80 +135,123 @@ const [storageUsed] = useState(0);
         }
       );
 
-      fetchFiles();
+      toast.success("File deleted");
 
-      toast.success("File deleted successfully!");
+      fetchFiles();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Delete failed");
+      toast.error(
+        error.response?.data?.message || "Delete failed"
+      );
     }
   };
 
+  // ===========================
+  // Logout
+  // ===========================
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/login";
+  };
+
+  // ===========================
   // Search
+  // ===========================
   const filteredFiles = files.filter((file) =>
     file.filename.toLowerCase().includes(search.toLowerCase())
   );
-
-  console.log("FILTERED FILES:", filteredFiles);
-
+console.log(storageUsed);
   return (
     <div className="min-h-screen bg-slate-900">
+
       <Navbar
-  userName={user?.name || "User"}
-  onLogout={handleLogout}
-/>
+        userName={user?.name || "User"}
+        onLogout={handleLogout}
+      />
 
-      <div className="max-w-7xl mx-auto p-8">
+      <div className="max-w-7xl mx-auto px-8 py-10">
 
-        <div className="grid md:grid-cols-2 gap-6">
+        {/* Top Cards */}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
           <UserCard
-  name={user?.name || "User"}
-  email={user?.email || ""}
-  filesCount={files.length}
-  storageUsed={storageUsed}
-/>
+            name={user?.name || "User"}
+            email={user?.email || ""}
+            filesCount={files.length}
+            storageUsed={storageUsed}
+          />
 
           <StorageCard
-  used={Number(storageUsed)}
-  total={100}
-/>
+            used={storageUsed}
+            total={100}
+          />
+
         </div>
 
-        <SearchBar
-          search={search}
-          setSearch={setSearch} 
-        />
+        {/* Search + Upload */}
 
-        <UploadCard
-  selectedFile={selectedFile}
-  setSelectedFile={setSelectedFile}
-  handleUpload={handleUpload}
-  uploading={uploading}
-/>
+        <div className="flex flex-col lg:flex-row justify-between gap-6 mt-10">
 
-        <div className="mt-10">
-          <h2 className="text-2xl font-bold text-white mb-6">
+          <div className="flex-1">
+
+            <SearchBar
+              search={search}
+              setSearch={setSearch}
+            />
+
+          </div>
+
+          <div>
+
+            <UploadCard
+              selectedFile={selectedFile}
+              setSelectedFile={setSelectedFile}
+              handleUpload={handleUpload}
+              uploading={uploading}
+            />
+
+          </div>
+
+        </div>
+
+        {/* Files */}
+
+        <div className="mt-12">
+
+          <h2 className="text-3xl font-bold text-white mb-8">
             📁 Your Files
           </h2>
 
           {filteredFiles.length === 0 ? (
-            <div className="bg-slate-800 rounded-xl p-8 text-center text-slate-400">
+
+            <div className="bg-slate-800 border border-slate-700 rounded-2xl p-10 text-center text-slate-400">
               No files found.
             </div>
+
           ) : (
-            <div className="space-y-4">
+
+            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
+
               {filteredFiles.map((file) => (
+
                 <FileCard
                   key={file.id}
                   file={file}
                   onDownload={handleDownload}
                   onDelete={handleDelete}
                 />
+
               ))}
+
             </div>
+
           )}
+
         </div>
 
       </div>
+
     </div>
   );
 }
