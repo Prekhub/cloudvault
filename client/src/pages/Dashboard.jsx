@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -25,8 +25,7 @@ function Dashboard() {
 
   // ===========================
   // Fetch Files
-  // ===========================
-  const fetchFiles = async () => {
+  const fetchFiles = useCallback(async () => {
     try {
       const response = await axios.get(
         "http://localhost:5000/files",
@@ -42,15 +41,42 @@ function Dashboard() {
       console.error(error);
       toast.error("Couldn't fetch files");
     }
-  };
+  }, [token]);
 
-  useEffect(() => {
-    async function loadFiles() {
-      await fetchFiles();
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadFiles() {
+    try {
+      const response = await axios.get(
+        "http://localhost:5000/files",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!cancelled) {
+        setFiles(response.data);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        console.error(error);
+        toast.error("Couldn't fetch files");
+      }
     }
+  }
 
-    loadFiles();
-  }, []);
+  loadFiles();
+
+  return () => {
+    cancelled = true;
+  };
+}, [token]);
+
+
 
   // ===========================
   // Upload
